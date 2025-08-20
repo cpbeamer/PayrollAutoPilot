@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id      String    @id @default(cuid())
+  name    String
+  fein    String?
+  users   User[]
+  projects Project[]
+  employees Employee[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String?
+  role          Role     @default(PROJECT_MANAGER)
+  organizationId String
+  organization  Organization @relation(fields: [organizationId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+enum Role {
+  ORG_ADMIN
+  COMPLIANCE_MANAGER
+  PROJECT_MANAGER
+  AUDITOR
+}
+
+model Project {
+  id                    String    @id @default(cuid())
+  name                  String
+  agency                String
+  portal                String
+  startDate             DateTime
+  endDate               DateTime?
+  organizationId        String
+  organization          Organization @relation(fields: [organizationId], references: [id])
+  wageDeterminationIds  String[]
+  wageDeterminations    WageDetermination[]
+  timeEntries           TimeEntry[]
+  mappings              Mapping[]
+  validationRuns        ValidationRun[]
+  filings               Filing[]
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model WageDetermination {
+  id          String    @id @default(cuid())
+  juris       String
+  version     String
+  crafts      Json
+  effective   DateTime
+  expiry      DateTime?
+  projects    Project[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Employee {
+  id              String    @id @default(cuid())
+  firstName       String
+  lastName        String
+  ssnLast4Enc     String
+  homeZipEnc      String
+  eeoCategory     String?
+  apprentice      Boolean   @default(false)
+  apprenticeRate  Float?
+  defaultCraft    String?
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  timeEntries     TimeEntry[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model TimeEntry {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id])
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id])
+  date        DateTime
+  hours       Float
+  type        String    // REGULAR, OVERTIME, DOUBLETIME
+  sourceLabel String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Mapping {
+  id          String    @id @default(cuid())
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id])
+  sourceLabel String
+  craft       String
+  class       String
+  step        String
+  confidence  Float
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([projectId, sourceLabel])
+}
+
+model RulePack {
+  id      String @id @default(cuid())
+  juris   String
+  version String
+  rules   Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([juris, version])
+}
+
+model ValidationRun {
+  id        String    @id @default(cuid())
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id])
+  weekStart DateTime
+  status    String    // PENDING, RUNNING, PASSED, FAILED
+  results   Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Filing {
+  id                  String    @id @default(cuid())
+  projectId           String
+  project             Project   @relation(fields: [projectId], references: [id])
+  weekStart           DateTime
+  status              String    // DRAFT, GENERATED, SUBMITTED, ACCEPTED, REJECTED
+  artifacts           Json
+  portalSubmissionId  String?
+  portalResponse      Json?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model AuditLog {
+  id      String    @id @default(cuid())
+  actor   String
+  action  String
+  subject String
+  before  Json?
+  after   Json?
+  ts      DateTime @default(now())
+  sig     String
+}
